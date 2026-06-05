@@ -1,0 +1,14 @@
+# GitHub 저장소 생성 후 실행할 명령어들
+
+# 1. 원격 저장소 확인 (이미 설정됨)
+git remote -v
+
+# 2. GitHub에 푸시
+git push -u origin main
+
+# 3. 성공 확인
+git status
+
+# 만약 저장소 이름이 다르다면:
+# git remote set-url origin https://github.com/GukmuPark/새로운저장소이름.git
+# git push -u origin main
