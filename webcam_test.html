@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>웹캠 테스트</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #4a5568;
+            margin-bottom: 30px;
+        }
+
+        #status {
+            text-align: center;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-weight: bold;
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+        }
+
+        #videoContainer {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        #webcam {
+            width: 100%;
+            max-width: 640px;
+            height: auto;
+            border: 3px solid #4a5568;
+            border-radius: 15px;
+            background: #000;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #38a169, #2f855a);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.1em;
+            font-weight: 600;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(56, 161, 105, 0.6);
+        }
+
+        .btn:disabled {
+            background: #a0aec0;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .debug-info {
+            background: #1a202c;
+            color: #ffffff;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            margin: 20px 0;
+            white-space: pre-wrap;
+        }
+
+        .error {
+            background: #fed7d7 !important;
+            color: #c53030 !important;
+            border-color: #e53e3e !important;
+        }
+
+        .success {
+            background: #c6f6d5 !important;
+            color: #2f855a !important;
+            border-color: #38a169 !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 웹캠 테스트</h1>
+
+        <div id="status">초기화 중...</div>
+
+        <div class="controls">
+            <button id="startBtn" class="btn">웹캠 시작</button>
+            <button id="stopBtn" class="btn" disabled>웹캠 중지</button>
+            <button id="testBtn" class="btn">권한 테스트</button>
+            <button id="refreshBtn" class="btn">카메라 새로고침</button>
+        </div>
+
+        <!-- 카메라 선택 영역 -->
+        <div style="text-align: center; margin: 20px 0;">
+            <label for="cameraSelect" style="font-weight: bold; margin-right: 10px;">카메라 선택:</label>
+            <select id="cameraSelect" style="padding: 8px; border-radius: 5px; border: 1px solid #ccc; font-size: 14px;">
+                <option value="">카메라를 선택하세요...</option>
+            </select>
+            <button id="switchBtn" class="btn" style="margin-left: 10px; font-size: 0.9em;">선택한 카메라로 전환</button>
+        </div>
+
+        <div id="videoContainer">
+            <video id="webcam" autoplay playsinline muted>
+                웹캠을 지원하지 않는 브라우저입니다.
+            </video>
+        </div>
+
+        <div id="debugInfo" class="debug-info">디버그 정보가 여기에 표시됩니다...</div>
+
+        <div style="background: #f7fafc; padding: 20px; border-radius: 10px; margin-top: 20px;">
+            <h3>📋 문제 해결 체크리스트</h3>
+            <ul>
+                <li>✅ Chrome, Edge, Firefox 브라우저 사용</li>
+                <li>✅ 웹캠이 다른 프로그램에서 사용 중이지 않은지 확인</li>
+                <li>✅ 주소창 왼쪽 카메라 아이콘에서 권한 허용</li>
+                <li>✅ F12 → Console에서 오류 메시지 확인</li>
+                <li>✅ HTTPS 또는 localhost에서 실행 중인지 확인</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // DOM 요소들
+        const video = document.getElementById('webcam');
+        const status = document.getElementById('status');
+        const debugInfo = document.getElementById('debugInfo');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const testBtn = document.getElementById('testBtn');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const cameraSelect = document.getElementById('cameraSelect');
+        const switchBtn = document.getElementById('switchBtn');
+
+        let stream = null;
+        let availableCameras = [];
+
+        // 디버그 로그 함수
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logMessage = `[${timestamp}] ${message}`;
+            console.log(logMessage);
+            debugInfo.textContent += logMessage + '\n';
+            debugInfo.scrollTop = debugInfo.scrollHeight;
+        }
+
+        // 상태 업데이트 함수
+        function updateStatus(message, type = 'normal') {
+            status.textContent = message;
+            status.className = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+            log(`상태: ${message}`);
+        }
+
+        // 페이지 로드 시 초기화
+        window.addEventListener('load', () => {
+            log('페이지 로드 완료');
+            updateStatus('준비됨 - 웹캠 시작 버튼을 클릭하세요');
+
+            // 기본 웹캠 정보 확인
+            checkWebcamSupport();
+        });
+
+        // 웹캠 지원 확인 및 카메라 목록 가져오기
+        async function checkWebcamSupport() {
+            log('웹캠 지원 확인 중...');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                updateStatus('❌ 이 브라우저는 웹캠을 지원하지 않습니다', 'error');
+                return false;
+            }
+
+            log('✅ 웹캠 API 지원됨');
+
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                availableCameras = videoDevices;
+
+                log(`감지된 비디오 장치: ${videoDevices.length}개`);
+
+                // 카메라 목록을 선택 박스에 추가
+                cameraSelect.innerHTML = '<option value="">카메라를 선택하세요...</option>';
+
+                videoDevices.forEach((device, index) => {
+                    const label = device.label || `카메라 ${index + 1}`;
+                    log(`  장치 ${index + 1}: ${label}`);
+
+                    // 실제 카메라를 우선 추천
+                    const isRecommended = label.includes('LG Camera') ||
+                                        (!label.includes('가상') &&
+                                         !label.includes('Virtual') &&
+                                         !label.includes('OBS'));
+
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.textContent = `${label}${isRecommended ? ' (추천)' : ''}`;
+                    cameraSelect.appendChild(option);
+
+                    if (isRecommended && cameraSelect.value === '') {
+                        cameraSelect.value = device.deviceId;
+                        log(`✅ 추천 카메라 자동 선택: ${label}`);
+                    }
+                });
+
+                return videoDevices.length > 0;
+            } catch (error) {
+                log(`장치 확인 오류: ${error.message}`);
+                return false;
+            }
+        }
+
+        // 웹캠 시작 (특정 카메라 선택 가능)
+        async function startWebcam(deviceId = null) {
+            log('웹캠 시작 시도...');
+            updateStatus('웹캠 권한 요청 중... 브라우저에서 허용을 클릭하세요');
+
+            try {
+                // 카메라 제약 조건 설정
+                const constraints = {
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    },
+                    audio: false
+                };
+
+                // 특정 카메라 선택
+                if (deviceId) {
+                    constraints.video.deviceId = { exact: deviceId };
+                    log(`특정 카메라 사용: ${deviceId}`);
+                } else if (cameraSelect.value) {
+                    constraints.video.deviceId = { exact: cameraSelect.value };
+                    log(`선택된 카메라 사용: ${cameraSelect.value}`);
+                } else {
+                    // 기본 전면 카메라 시도 (가상 카메라 피하기)
+                    constraints.video.facingMode = 'user';
+                    log('기본 전면 카메라 시도');
+                }
+
+                // 웹캠 권한 요청
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+                log('✅ 웹캠 스트림 획득 성공');
+
+                // 비디오 엘리먼트에 스트림 연결
+                video.srcObject = stream;
+
+                // 명시적으로 비디오 재생 시작
+                try {
+                    await video.play();
+                    log('✅ 비디오 재생 시작');
+                } catch (playError) {
+                    log(`비디오 재생 오류: ${playError.message}`);
+                }
+
+                // 비디오 로드 완료 대기
+                video.addEventListener('loadedmetadata', () => {
+                    log(`비디오 크기: ${video.videoWidth}x${video.videoHeight}`);
+                    updateStatus('✅ 웹캠 활성화됨! 손을 흔들어보세요', 'success');
+                });
+
+                // 실제로 사용 중인 카메라 확인
+                const videoTrack = stream.getVideoTracks()[0];
+                if (videoTrack) {
+                    const settings = videoTrack.getSettings();
+                    log(`사용 중인 카메라: ${settings.deviceId}`);
+                    log(`해상도: ${settings.width}x${settings.height}`);
+
+                    // 선택 박스 업데이트
+                    if (settings.deviceId) {
+                        cameraSelect.value = settings.deviceId;
+                    }
+                }
+
+                // 버튼 상태 변경
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                switchBtn.disabled = false;
+
+            } catch (error) {
+                log(`❌ 웹캠 접근 실패: ${error.name} - ${error.message}`);
+
+                if (error.name === 'NotAllowedError') {
+                    updateStatus('❌ 웹캠 권한이 거부되었습니다. 브라우저 설정에서 카메라 권한을 허용하세요', 'error');
+                } else if (error.name === 'NotFoundError') {
+                    updateStatus('❌ 웹캠을 찾을 수 없습니다. 카메라가 연결되어 있는지 확인하세요', 'error');
+                } else if (error.name === 'NotReadableError') {
+                    updateStatus('❌ 웹캠이 다른 프로그램에서 사용 중입니다', 'error');
+                } else {
+                    updateStatus(`❌ 웹캠 접근 오류: ${error.message}`, 'error');
+                }
+            }
+        }
+
+        // 웹캠 중지
+        function stopWebcam() {
+            log('웹캠 중지...');
+
+            if (stream) {
+                stream.getTracks().forEach(track => {
+                    track.stop();
+                    log(`트랙 중지: ${track.kind}`);
+                });
+                stream = null;
+            }
+
+            video.srcObject = null;
+            updateStatus('웹캠이 중지되었습니다');
+
+            // 버튼 상태 변경
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            switchBtn.disabled = true;
+        }
+
+        // 권한 테스트
+        async function testPermissions() {
+            log('권한 상태 확인 중...');
+
+            try {
+                const result = await navigator.permissions.query({ name: 'camera' });
+                log(`카메라 권한 상태: ${result.state}`);
+
+                switch (result.state) {
+                    case 'granted':
+                        updateStatus('✅ 카메라 권한이 허용되었습니다', 'success');
+                        break;
+                    case 'denied':
+                        updateStatus('❌ 카메라 권한이 거부되었습니다', 'error');
+                        break;
+                    case 'prompt':
+                        updateStatus('⏳ 카메라 권한이 아직 요청되지 않았습니다');
+                        break;
+                }
+            } catch (error) {
+                log(`권한 확인 오류: ${error.message}`);
+                updateStatus('권한 상태를 확인할 수 없습니다');
+            }
+        }
+
+        // 카메라 전환 함수
+        async function switchCamera() {
+            const selectedDeviceId = cameraSelect.value;
+            if (!selectedDeviceId) {
+                alert('카메라를 먼저 선택해주세요!');
+                return;
+            }
+
+            log(`카메라 전환 시도: ${selectedDeviceId}`);
+
+            // 현재 스트림 중지
+            if (stream) {
+                stopWebcam();
+                await new Promise(resolve => setTimeout(resolve, 500)); // 잠시 대기
+            }
+
+            // 새 카메라로 시작
+            await startWebcam(selectedDeviceId);
+        }
+
+        // 카메라 목록 새로고침
+        async function refreshCameras() {
+            log('카메라 목록 새로고침...');
+            await checkWebcamSupport();
+            updateStatus('카메라 목록이 새로고침되었습니다');
+        }
+
+        // 이벤트 리스너
+        startBtn.addEventListener('click', () => startWebcam());
+        stopBtn.addEventListener('click', stopWebcam);
+        testBtn.addEventListener('click', testPermissions);
+        switchBtn.addEventListener('click', switchCamera);
+        refreshBtn.addEventListener('click', refreshCameras);
+
+        // 페이지 언로드 시 정리
+        window.addEventListener('beforeunload', () => {
+            if (stream) {
+                stopWebcam();
+            }
+        });
+
+        log('웹캠 테스트 프로그램 초기화 완료');
+    </script>
+</body>
+</html>

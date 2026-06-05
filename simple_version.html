@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>간단한 핸드 제스처 인식</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>핸드 제스처 인식 예제 (간단 버전)</h1>
+
+        <!-- 상태 표시 영역 -->
+        <div class="status-panel">
+            <div class="status-item">
+                <span class="label">상태:</span>
+                <span id="status">준비됨</span>
+            </div>
+            <div class="status-item">
+                <span class="label">제스처:</span>
+                <span id="gesture">웹캠을 시작하세요</span>
+            </div>
+            <div class="status-item">
+                <span class="label">밝기:</span>
+                <span id="brightness">0</span>
+            </div>
+        </div>
+
+        <!-- 비디오와 캔버스 컨테이너 -->
+        <div class="video-container">
+            <!-- 웹캠 비디오 (더 명확한 스타일) -->
+            <video id="webcam" autoplay playsinline muted
+                   style="width: 100%; max-width: 640px; border-radius: 15px; background: #000; min-height: 400px; display: block;">
+                웹캠을 지원하지 않는 브라우저입니다.
+            </video>
+        </div>
+
+        <!-- 카메라 선택 -->
+        <div style="text-align: center; margin: 20px 0; background: #f7fafc; padding: 15px; border-radius: 10px;">
+            <label for="cameraSelect" style="font-weight: bold; margin-right: 10px;">📹 카메라 선택:</label>
+            <select id="cameraSelect" style="padding: 8px; border-radius: 5px; border: 1px solid #ccc; font-size: 14px; margin-right: 10px;">
+                <option value="">카메라를 선택하세요...</option>
+            </select>
+            <button id="refreshCameras" class="btn" style="font-size: 0.9em; padding: 8px 15px;">새로고침</button>
+        </div>
+
+        <!-- 컨트롤 버튼 -->
+        <div class="controls">
+            <button id="enable-webcam" class="btn">웹캠 시작</button>
+            <button id="take-photo" class="btn" style="margin-left: 10px; background: linear-gradient(45deg, #667eea, #764ba2);">사진 촬영</button>
+        </div>
+
+        <!-- 설명 패널 -->
+        <div class="info-panel">
+            <h3>사용법</h3>
+            <ul>
+                <li><strong>웹캠 시작</strong> 버튼을 클릭하세요</li>
+                <li>손을 화면 가까이 가져오면 <strong>밝기 값</strong>이 변합니다</li>
+                <li>손을 흔들거나 움직이면 <strong>움직임이 감지</strong>됩니다</li>
+                <li><strong>사진 촬영</strong> 버튼으로 현재 화면을 캡처할 수 있습니다</li>
+            </ul>
+        </div>
+
+        <!-- 캡처된 이미지 영역 -->
+        <div id="captured-photo" style="margin-top: 20px; text-align: center;"></div>
+    </div>
+
+    <!-- 간단한 JavaScript로 웹캠과 기본 제스처 감지 -->
+    <script src="simple_gesture.js"></script>
+</body>
+</html>
